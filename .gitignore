@@ -1,6 +1,9 @@
+# Segredos
+.env*
+!.env.example
+
 __pycache__/
 *.py[cod]
-.env*
 .DS_Store
 node_modules/
 dist/
@@ -8,5 +11,14 @@ dist/
 *.log
 graphify-out/
 .rename_test*
+.venv/
+
+# Planejamento vive só na raiz Full_AIOS
 .planning/
 .spec/
+
+# Dumps
+*.dump
+
+# Repo próprio do serviço de SERP (NAS), aninhado aqui por conveniência — não versionar no STACK
+serp-service/

@@ -464,7 +464,7 @@ async def get_search_console_totais(projeto_id: str):
     Google omite silenciosamente as queries muito raras nesse recorte, por
     privacidade. Este endpoint lê o rollup da coleta com dimensão `date` apenas,
     que bate com o número que o Search Console reporta ao Board.
-    ADR: Full_AIOS_Data/decisoes/2026-09-18_Search_Console_Totais_Reais_Paralelo_ao_Breakdown.md
+    ADR: Full_AIOS_Data/inteligence/decisoes/2026-09-18_Search_Console_Totais_Reais_Paralelo_ao_Breakdown.md
 
     Nunca 500 por causa do BigQuery: sem credencial, sem tabela ou sem linha para
     o projeto, a resposta é `{"status": "not_ready", ...}` com 200 — a página de
