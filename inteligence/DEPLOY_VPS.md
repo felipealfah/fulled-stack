@@ -1,5 +1,7 @@
 # Deploy da Stack na VPS (GitHub + Portainer)
 
+> **[conflito registrado 2026-10-24]** Este documento aponta `docker-compose.prod.yml` como compose de produção (cabeçalho "Compose de produção" e o passo "Compose path" da §3 Portainer, linhas 4 e 54 antes deste aviso), enquanto `OPERACAO.md:17`, `AGENTS.md:12` e `inteligence/STATUS.md:6` mandam usar `docker-compose.yml`. Houve incidente em 2026-09-01 por subir o arquivo errado. Conflito **não resolvido** e VPS **não verificada** nesta data. Antes de qualquer deploy, confirmar com o Board qual arquivo está em uso.
+
 **Fase 1 do plano de migração** (`Full_AIOS_LEADGEN/inteligence/PLANO_Migracao_VPS_n8n.md`).
 Compose de produção: `docker-compose.prod.yml` (raiz deste repo).
 
