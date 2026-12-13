@@ -1,0 +1,18 @@
+# Bloco do ChatbotX no Caddy da VPS (/home/ubuntu/caddy/Caddyfile). Copiado daqui à mão; o arquivo da VPS é a fonte em uso.
+# Ordem importa: handle_path remove o prefixo ANTES do rewrite (um "uri strip_prefix" dentro de handle roda depois do rewrite).
+crm.fulled.com.br {
+    # ChatbotX (FUL-78). Tempo real, arquivos (mesma origem) e painel.
+    handle_path /ws/* {
+        reverse_proxy chatbotx-realtime:1999
+    }
+    handle_path /storage/* {
+        rewrite * /chatbotx{uri}
+        reverse_proxy chatbotx-arquivos:9000
+    }
+    handle /chatbotx/* {
+        reverse_proxy chatbotx-arquivos:9000
+    }
+    handle {
+        reverse_proxy chatbotx-builder:3000
+    }
+}

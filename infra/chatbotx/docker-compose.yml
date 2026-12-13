@@ -1,0 +1,217 @@
+# ChatbotX na VPS (FUL-78) — versão da Full do compose oficial (chatbotx-docker-compose).
+# Diferenças do oficial:
+# - Mailpit no lugar do MailHog (sem arm64); arquivos (RustFS) em 127.0.0.1:9010, porque a 9000 do host é do Portainer;
+# - imagens arm64 geradas na própria VPS a partir do código na versão fixa (tag em CHATBOTX_VERSAO);
+# - Postgres e Redis sem porta publicada; builder, realtime e arquivos só em 127.0.0.1 (acesso por túnel SSH
+#   para o túnel de depuração); sem Adminer; Mailpit só local;
+# - produção em https://crm.fulled.com.br pelo Caddy da VPS (rede externa proxy_net): /ws → realtime,
+#   /storage e /chatbotx → arquivos (mesma origem, sem CORS no envio direto), o resto → builder;
+# - S3_ENDPOINT corrigido (o oficial escreve S3_ENPOINT, que o código não lê: envio de arquivo ia para a AWS);
+# - cadastro público fechado (AUTH_DISABLE_SIGNUP); novos usuários entram por convite do workspace;
+# - segredos vêm do .env ao lado (gerado no servidor, chmod 600, fora do git), nunca valores fixos.
+x-network: &network
+  networks:
+    - main
+
+x-depends-datastores: &depends-datastores
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    filesystem:
+      condition: service_healthy
+
+x-environment: &common-vars
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina no .env}
+  AUTH_DISABLE_SIGNUP: "true"
+  PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}   # super-admin da plataforma (/admin); valor no .env da VPS
+  BETTER_AUTH_URL: ${CHATBOTX_URL:-https://crm.fulled.com.br}
+  DATABASE_URL: postgresql://chatbotx:${POSTGRES_PASSWORD:?defina no .env}@postgres:5432/chatbotx?schema:public
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?defina no .env}
+  JAVASCRIPT_EXECUTOR_URL: http://javascript-executor:3210
+  JAVASCRIPT_EXECUTOR_TOKEN: ${JAVASCRIPT_EXECUTOR_TOKEN:?defina no .env}
+  NEXT_PUBLIC_BUILDER_URL: ${CHATBOTX_URL:-https://crm.fulled.com.br}
+  NEXT_PUBLIC_INTERNAL_STORAGE_URL: ${CHATBOTX_URL:-https://crm.fulled.com.br}/chatbotx/
+  NEXT_PUBLIC_EDITION: community
+  NODE_OPTIONS: "--max_old_space_size=4096"
+  REALTIME_API_KEY: ${REALTIME_API_KEY:?defina no .env}
+  REALTIME_BROADCAST_SECRET: ${REALTIME_BROADCAST_SECRET:?defina no .env}
+  REDIS_URL: redis://redis:6379
+  RUN_DB_MIGRATE: true
+  RUN_DB_SEED: false   # o seed cria demo@example.com com senha pública (Demo@1234): só na 1ª subida, nunca em produção
+  S3_ACCESS_KEY_ID: chatbotx
+  S3_BUCKET: chatbotx
+  S3_ENDPOINT: ${CHATBOTX_URL:-https://crm.fulled.com.br}
+  S3_REGION: us-west-2
+  S3_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:?defina no .env}
+  SCHEDULER_BUCKET_RANGE: 0-255
+  # e-mail real (link mágico, convites, senha): SMTP_SERVER e SMTP_FROM vêm do .env da VPS; sem eles, cai no Mailpit local
+  SMTP_FROM: ${SMTP_FROM:-no-reply@localhost}
+  SMTP_SERVER: ${SMTP_SERVER:-smtp://username:password@mailhog:1025}
+
+x-rustfs-environment: &rustfs-environment
+  RUSTFS_ACCESS_KEY: chatbotx
+  RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?defina no .env}
+
+services:
+  postgres:
+    <<: *network
+    image: timescale/timescaledb-ha:pg18.4-ts2.27.2-all
+    restart: unless-stopped
+    volumes:
+      - db-data:/home/postgres/pgdata
+    command: [ "postgres", "-c", "log_statement=none" ]
+    environment:
+      - POSTGRES_DB=chatbotx
+      - POSTGRES_USER=chatbotx
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?defina no .env}
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  mailhog:
+    <<: *network
+    image: axllent/mailpit:v1.27   # o MailHog só tem amd64
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  filesystem:
+    networks:
+      main: {}
+      proxy_net: { aliases: [ chatbotx-arquivos ] }
+    image: rustfs/rustfs:1.0.0-beta.8
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:9010:9000"   # 9000 do host é do Portainer
+    environment:
+      <<: *rustfs-environment
+    volumes:
+      - filesystem-data:/data
+    healthcheck:
+      test: [ "CMD", "sh", "-c", "curl -f http://127.0.0.1:9000/health && curl -f http://127.0.0.1:9001/rustfs/console/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  filesystem-init:
+    <<: *network
+    image: rustfs/rc:v0.1.22
+    depends_on:
+      filesystem:
+        condition: service_healthy
+    environment:
+      <<: *rustfs-environment
+    entrypoint: >
+      /bin/sh -c "rc alias set local http://filesystem:9000
+      $${RUSTFS_ACCESS_KEY} $${RUSTFS_SECRET_KEY}; rc mb local/chatbotx
+      --ignore-existing; touch /tmp/empty && rc cp /tmp/empty
+      local/chatbotx/public/; rc anonymous set public local/chatbotx/public;"
+
+  redis:
+    <<: *network
+    image: redis:8.8.0-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  builder:
+    <<: *depends-datastores
+    networks:
+      main: {}
+      proxy_net: { aliases: [ chatbotx-builder ] }
+    image: fulled/chatbotx-builder:${CHATBOTX_VERSAO:?defina no .env}-arm64
+    restart: unless-stopped
+    environment:
+      <<: *common-vars
+      HOSTNAME: "0.0.0.0"   # o Next escuta no HOSTNAME; sem isso só atende na rede main e o Caddy (proxy_net) leva 502
+    ports:
+      - "127.0.0.1:3123:3000"
+    healthcheck:
+      # a imagem do builder não tem curl e o Next escuta no IP do contêiner (HOSTNAME), não em localhost: o teste do compose oficial nunca passa
+      test: [ "CMD", "node", "-e", "fetch('http://'+require('os').hostname()+':3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  worker:
+    image: fulled/chatbotx-worker:${CHATBOTX_VERSAO:?defina no .env}-arm64
+    restart: unless-stopped
+    environment:
+      <<: *common-vars
+    networks:
+      - main
+      - javascript-executor-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      filesystem:
+        condition: service_healthy
+      javascript-executor:
+        condition: service_healthy
+
+  javascript-executor:
+    image: fulled/chatbotx-javascript-executor:${CHATBOTX_VERSAO:?defina no .env}-arm64
+    restart: unless-stopped
+    networks:
+      - javascript-executor-network
+    environment:
+      JAVASCRIPT_EXECUTOR_TOKEN: ${JAVASCRIPT_EXECUTOR_TOKEN:?defina no .env}
+      MAX_CONCURRENCY: 2
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev
+    pids_limit: 128
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+          pids: 128
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:3210/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  realtime:
+    networks:
+      main: {}
+      proxy_net: { aliases: [ chatbotx-realtime ] }
+    image: fulled/chatbotx-realtime:${CHATBOTX_VERSAO:?defina no .env}-arm64
+    restart: unless-stopped
+    environment:
+      <<: *common-vars
+    ports:
+      - "127.0.0.1:1999:1999"
+
+networks:
+  main:
+    driver: bridge
+  javascript-executor-network:
+    driver: bridge
+    internal: true
+  proxy_net:
+    external: true   # rede do Caddy da VPS
+
+volumes:
+  db-data:
+  redis-data:
+  filesystem-data:
