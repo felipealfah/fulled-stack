@@ -27,6 +27,7 @@ from routers.backlink_intel import router as backlink_intel_router
 from routers.intel import router as intel_router
 from routers.rank_tracking import router as rank_tracking_router
 from routers.kw_mgmt import router as kw_mgmt_router
+from routers.lowticket_limpeza import router as lowticket_limpeza_router
 
 
 @asynccontextmanager
@@ -93,6 +94,7 @@ app.include_router(financeiro_router)
 app.include_router(keywords_router)
 app.include_router(competitor_audit_router)
 app.include_router(backlink_intel_router)
+app.include_router(lowticket_limpeza_router)
 # rank_tracking_router antes de projetos.router para evitar colisão de rotas
 app.include_router(rank_tracking_router)
 

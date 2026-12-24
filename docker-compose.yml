@@ -78,7 +78,12 @@ services:
       # Exclusiva deste servico. Nunca em build.args do `frontend` nem com prefixo
       # VITE_: o Vite injeta VITE_* no bundle publico e isto e credencial (T-35-04).
       LEADGEN_DB_URL: ${LEADGEN_DB_URL:-}
+      # Limpeza do Supabase do LowTicket (router lowticket_limpeza): service key so aqui.
+      LOWTICKET_SUPABASE_URL: ${LOWTICKET_SUPABASE_URL:-}
+      LOWTICKET_SUPABASE_SERVICE_KEY: ${LOWTICKET_SUPABASE_SERVICE_KEY:-}
+      LOWTICKET_BACKUP_DIR: /backups/lowticket
     volumes:
+      - ./backups:/backups
       # Full_AIOS_Data esta fora do repo STACK — usar path absoluto
       - /Users/felipefull/Documents/Full_AIOS/Full_AIOS_Data:/data
     depends_on:

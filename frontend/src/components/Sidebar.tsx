@@ -158,7 +158,7 @@ export function Sidebar() {
             }`
           }
         >
-          Tracker de Ofertas
+          Curadoria de Ofertas
         </NavLink>
 
         <LogoutButton />

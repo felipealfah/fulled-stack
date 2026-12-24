@@ -22,3 +22,6 @@ graphify-out/
 
 # Repo próprio do serviço de SERP (NAS), aninhado aqui por conveniência — não versionar no STACK
 serp-service/
+
+# Backups da limpeza do LowTicket (dados de producao)
+backups/
