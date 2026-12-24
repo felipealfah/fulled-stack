@@ -937,7 +937,7 @@ async def list_pesquisas():
     concatenada — T-35-06) e as duas se casam por dicionário.
 
     Dois round-trips com casamento em memória é precedente aceito no repo para
-    agregação que não cabe numa consulta só (`fetchOfertasCounts` do LowTicket).
+    agregação que não cabe numa consulta só (padrão registrado no MEMORY.md da raiz).
 
     `total_keywords` continua sendo a ÚLTIMA chave de cada linha e continua inteiro:
     pesquisa sem keyword devolve `0`, que é o que o `LEFT JOIN` + `COUNT` produzia —

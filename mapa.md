@@ -25,4 +25,4 @@ Documentos de apoio: `inteligence/DEPLOY_VPS.md` (deploy na VPS) e `inteligence/
 
 ## Depende de / consumido por
 - Depende de: Docker/docker compose, VPS Oracle (produção), `Full_AIOS_LEADGEN` (agentes que alimentam o estado), `Full_AIOS_Data` (BigQuery).
-- Consumido por: Board (dashboard de gates em `localhost:3001`), `Full_AIOS_LEADGEN` e `Full_AIOS_PROSPECTOR` (API em `localhost:8000`), `Full_AIOS_LOWTICKET` (rota `/lowticket` do frontend), n8n.
+- Consumido por: Board (dashboard de gates em `localhost:3001`), `Full_AIOS_LEADGEN` e `Full_AIOS_PROSPECTOR` (API em `localhost:8000`), `Full_AIOS_LOWTICKET` (app próprio em `127.0.0.1:8030/app/`, fora do STACK), n8n.
